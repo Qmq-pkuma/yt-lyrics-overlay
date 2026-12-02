@@ -15,7 +15,12 @@ git -C "$DEV" archive --format=zip -o "$OUT/yt-lyrics-overlay-v$VER.zip" "v$VER"
 ( cd "$HERE/setup" && rm -f "$OUT/yt-lyrics-overlay-setup.zip" && /c/Windows/System32/tar.exe -a -c -f "$OUT/yt-lyrics-overlay-setup.zip" 初回セットアップ.bat アンインストール.bat setup.ps1 update.ps1 uninstall.ps1 )
 ( cd "$OUT" && sha256sum "yt-lyrics-overlay-v$VER.zip" yt-lyrics-overlay-setup.zip > SHA256SUMS.txt )
 # 個人の情報・開発の記録が入っていないことを確かめる（入っていたら止める）
-if unzip -p "$OUT/yt-lyrics-overlay-v$VER.zip" | grep -aEiq 'tykmk|AGfolder|gmail\.com|AIza[0-9A-Za-z_-]{20}'; then echo "個人の情報らしき文字が入っている。公開しない"; exit 1; fi
+#   ※ Git Bash の grep は -i と -F を一緒に使うと異常終了し、if の中では「無かった」扱いになるので、小文字にそろえてから -F だけで探す
+#   調べる文字: 作る人の Windows ユーザー名・開発リポジトリのメール・作業フォルダの親の名前・Gemini キーの形（この中には書かない）
+TERMS=()
+for t in "${USERNAME:-${USER:-}}" "$(git -C "$DEV" config user.email || true)" "$(basename "$(dirname "$(cd "$DEV" && pwd)")")"; do [ -n "$t" ] && TERMS+=(-e "$(printf '%s' "$t" | tr 'A-Z' 'a-z')"); done
+if [ ${#TERMS[@]} -gt 0 ] && unzip -p "$OUT/yt-lyrics-overlay-v$VER.zip" | tr 'A-Z' 'a-z' | grep -aqF "${TERMS[@]}"; then echo "個人の情報らしき文字が入っている。公開しない"; exit 1; fi
+if unzip -p "$OUT/yt-lyrics-overlay-v$VER.zip" | grep -aEq 'AIza[0-9A-Za-z_-]{20}'; then echo "API キーらしき文字が入っている。公開しない"; exit 1; fi
 unzip -l "$OUT/yt-lyrics-overlay-v$VER.zip" | tail -n +4 | head -n -2
 cat "$OUT/SHA256SUMS.txt"
 echo "→ $OUT"
